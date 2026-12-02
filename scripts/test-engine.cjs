@@ -20,8 +20,8 @@ function load(name) {
   return module.exports;
 }
 
-const { cell, clearStep, closestPassable, COLS, ROWS, passable, distance, reachable, findPath, SITES } = load('ValleyMap');
-const { Valley, ValleySave, Part, decode, powerDemand } = load('Valley');
+const { cell, clearStep, closestPassable, COLS, ROWS, passable, distance, reachable, findPath, Place, SITES } = load('ValleyMap');
+const { Valley, ValleySave, DeviceStatus, Part, decode, powerDemand } = load('Valley');
 let count=0;
 function check(label,fn) {
   fn();
@@ -116,13 +116,48 @@ check('两台负载同时请求时，根据供电优先级分配有限电量',()
   valley.step(0.1);
   assert.equal(valley.pumpOn,true);
   assert.equal(valley.lampOn,false);
+  assert.equal(valley.deviceStatus(Place.Lamp),DeviceStatus.DeferredByPriority);
   valley.save.irrigationFirst=false;
   valley.step(0.1);
   assert.equal(valley.pumpOn,false);
   assert.equal(valley.lampOn,true);
+  assert.equal(valley.deviceStatus(Place.Pump),DeviceStatus.DeferredByPriority);
   valley.save.battery=42;
   valley.step(0.1);
   assert.ok(valley.pumpOn&&valley.lampOn);
+});
+
+check('设备面板区分未修复、手动关闭与可用功率不足', () => {
+  const valley = new Valley();
+  valley.step(0.1);
+  assert.equal(valley.deviceStatus(Place.Pump), DeviceStatus.NeedsRepair);
+  valley.save.pump.repaired = true;
+  valley.save.pump.auto = false;
+  valley.step(0.1);
+  assert.equal(valley.deviceStatus(Place.Pump), DeviceStatus.ManualOff);
+  valley.save.pump.manual = true;
+  valley.save.battery = 0;
+  valley.step(0.1);
+  assert.equal(valley.deviceStatus(Place.Pump), DeviceStatus.InsufficientPower);
+  assert.equal(valley.pumpOn, false);
+});
+
+check('自动状态随湿度、设定电量与亮灯时段同步更新', () => {
+  const valley = fullyRepaired();
+  valley.save.clock = 12 * 60;
+  valley.save.battery = 50;
+  valley.save.moisture = valley.save.moistureBelow;
+  valley.step(0.1);
+  assert.equal(valley.deviceStatus(Place.Pump), DeviceStatus.MoistureSatisfied);
+  assert.equal(valley.deviceStatus(Place.Lamp), DeviceStatus.OutsideLightingHours);
+  valley.save.moistureBelow += 10;
+  valley.save.pump.batteryFloor = 60;
+  valley.step(0.1);
+  assert.equal(valley.deviceStatus(Place.Pump), DeviceStatus.BelowBatteryFloor);
+  valley.save.pump.batteryFloor = 30;
+  valley.step(0.1);
+  assert.equal(valley.deviceStatus(Place.Pump), DeviceStatus.Running);
+  assert.equal(valley.pumpOn, true);
 });
 
 check('下雨比晴天发电快，手动开启水泵能使湿度上升',()=>{

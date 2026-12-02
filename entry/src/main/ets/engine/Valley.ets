@@ -187,18 +187,56 @@ export interface PowerDemand {
   wheel: boolean;
 }
 
+export enum DeviceStatus {
+  NeedsRepair,
+  ManualOff,
+  BelowBatteryFloor,
+  MoistureSatisfied,
+  OutsideLightingHours,
+  DeferredByPriority,
+  InsufficientPower,
+  Running
+}
+
+function requestedStatus(save: ValleySave, kind: Place): DeviceStatus {
+  const device = kind === Place.Pump ? save.pump : (kind === Place.Lamp ? save.lamp : save.wheel);
+  if (!device.repaired) {
+    return DeviceStatus.NeedsRepair;
+  }
+  if (!device.auto) {
+    return device.manual ? DeviceStatus.Running : DeviceStatus.ManualOff;
+  }
+  if (kind !== Place.Wheel && save.battery < device.batteryFloor) {
+    return DeviceStatus.BelowBatteryFloor;
+  }
+  if (kind === Place.Pump) {
+    const limit = save.irrigationCycle ? Math.min(100, save.moistureBelow + 8) : save.moistureBelow;
+    if (save.moisture >= limit) {
+      return DeviceStatus.MoistureSatisfied;
+    }
+  }
+  if (kind === Place.Lamp && save.clock >= 6 * 60 && save.clock < save.lampsAfter * 60) {
+    return DeviceStatus.OutsideLightingHours;
+  }
+  return DeviceStatus.Running;
+}
+
 export function powerDemand(save: ValleySave): PowerDemand {
-  const hour = save.clock / 60;
-  const isDark = hour >= save.lampsAfter || hour < 6;
   return {
-    wheel: save.wheel.repaired && (save.wheel.auto || save.wheel.manual),
-    pump: save.pump.repaired && (save.pump.auto ?
-      save.battery >= save.pump.batteryFloor &&
-        (save.moisture < save.moistureBelow ||
-          (save.irrigationCycle && save.moisture < Math.min(100, save.moistureBelow + 8))) : save.pump.manual),
-    lamp: save.lamp.repaired && (save.lamp.auto ?
-      save.battery >= save.lamp.batteryFloor && isDark : save.lamp.manual)
+    wheel: requestedStatus(save, Place.Wheel) === DeviceStatus.Running,
+    pump: requestedStatus(save, Place.Pump) === DeviceStatus.Running,
+    lamp: requestedStatus(save, Place.Lamp) === DeviceStatus.Running
   };
+}
+
+function allocatePower(request: DeviceStatus, allowed: boolean, available: number, cost: number): DeviceStatus {
+  if (request !== DeviceStatus.Running) {
+    return request;
+  }
+  if (!allowed) {
+    return DeviceStatus.DeferredByPriority;
+  }
+  return available >= cost ? DeviceStatus.Running : DeviceStatus.InsufficientPower;
 }
 
 export function growthStatus(save: ValleySave): string {
@@ -219,9 +257,23 @@ export class Valley {
   player: Walker = new Walker(this.save.position);
   people: Resident[] = RESIDENTS.map((definition: ResidentDefinition) => new Resident(definition));
   elapsed: number = 0;
-  wheelOn: boolean = false;
-  pumpOn: boolean = false;
-  lampOn: boolean = false;
+  private wheelStatus: DeviceStatus = DeviceStatus.NeedsRepair;
+  private pumpStatus: DeviceStatus = DeviceStatus.NeedsRepair;
+  private lampStatus: DeviceStatus = DeviceStatus.NeedsRepair;
+
+  get wheelOn(): boolean { return this.wheelStatus === DeviceStatus.Running; }
+  get pumpOn(): boolean { return this.pumpStatus === DeviceStatus.Running; }
+  get lampOn(): boolean { return this.lampStatus === DeviceStatus.Running; }
+
+  deviceStatus(kind: Place): DeviceStatus {
+    if (kind === Place.Pump) {
+      return this.pumpStatus;
+    }
+    if (kind === Place.Lamp) {
+      return this.lampStatus;
+    }
+    return this.wheelStatus;
+  }
 
   restore(value: ValleySave): void {
     this.save = value;
@@ -238,29 +290,28 @@ export class Valley {
       this.save.day++;
       this.save.harvested = [];
     }
-    const demand = powerDemand(this.save);
-    this.save.irrigationCycle = this.save.pump.auto && demand.pump;
-    this.wheelOn = demand.wheel;
+    const pumpRequest = requestedStatus(this.save, Place.Pump);
+    const lampRequest = requestedStatus(this.save, Place.Lamp);
+    this.save.irrigationCycle = this.save.pump.auto && pumpRequest === DeviceStatus.Running;
+    this.wheelStatus = requestedStatus(this.save, Place.Wheel);
     const generated = this.wheelOn ? (this.save.rain ? 1.35 : 0.77) : 0;
     const pumpCost = 1.18;
     const lampCost = 0.61;
     // Below the reserve, allocate power to one load in the configured order.
     const shared = this.save.battery >= 32;
     let available = this.save.battery > 0.1 ? this.save.battery / Math.max(seconds, 0.01) + generated : generated;
-    this.pumpOn = false;
-    this.lampOn = false;
     if (this.save.irrigationFirst) {
-      this.pumpOn = demand.pump && available >= pumpCost;
+      this.pumpStatus = allocatePower(pumpRequest, true, available, pumpCost);
       if (this.pumpOn) {
         available -= pumpCost;
       }
-      this.lampOn = demand.lamp && (!this.pumpOn || shared) && available >= lampCost;
+      this.lampStatus = allocatePower(lampRequest, !this.pumpOn || shared, available, lampCost);
     } else {
-      this.lampOn = demand.lamp && available >= lampCost;
+      this.lampStatus = allocatePower(lampRequest, true, available, lampCost);
       if (this.lampOn) {
         available -= lampCost;
       }
-      this.pumpOn = demand.pump && (!this.lampOn || shared) && available >= pumpCost;
+      this.pumpStatus = allocatePower(pumpRequest, !this.lampOn || shared, available, pumpCost);
     }
     this.save.battery = clamp(this.save.battery +
       (generated - (this.pumpOn ? pumpCost : 0) - (this.lampOn ? lampCost : 0)) * seconds, 0, 100);

@@ -1,5 +1,5 @@
 import { common } from '@kit.AbilityKit';
-import { clamp, DeviceSettings, growthStatus, Part, Recipe, RECIPES, Resident, Valley } from '../engine/Valley';
+import { clamp, DeviceSettings, DeviceStatus, growthStatus, Part, Recipe, RECIPES, Resident, Valley } from '../engine/Valley';
 import { closestPassable, COLS, district, isResource, Place, ROWS, Site, SITES, TILE } from '../engine/ValleyMap';
 import { PixelValley } from '../render/PixelValley';
 import { ValleyStore } from '../storage/ValleyStore';
@@ -9,6 +9,19 @@ const DIM: string = '#615048';
 const PAPER: string = '#F5E4C6';
 const EDGE: string = '#CFAB7C';
 const FOREST: string = '#375745';
+
+function deviceStatusText(status: DeviceStatus): string {
+  switch (status) {
+    case DeviceStatus.NeedsRepair: return '需要修复';
+    case DeviceStatus.ManualOff: return '待机 · 手动关闭';
+    case DeviceStatus.BelowBatteryFloor: return '待机 · 电量低于设定下限';
+    case DeviceStatus.MoistureSatisfied: return '待机 · 土壤湿度已达标';
+    case DeviceStatus.OutsideLightingHours: return '待机 · 未到亮灯时段';
+    case DeviceStatus.DeferredByPriority: return '待机 · 另一台设备优先供电';
+    case DeviceStatus.InsufficientPower: return '待机 · 储备电量不足';
+    case DeviceStatus.Running: return '运行中';
+  }
+}
 
 @Entry
 @Component
@@ -38,7 +51,7 @@ struct Index {
   @State private repaired: boolean = false;
   @State private auto: boolean = true;
   @State private manual: boolean = false;
-  @State private active: boolean = false;
+  @State private deviceStatus: DeviceStatus = DeviceStatus.NeedsRepair;
   @State private threshold: number = 0;
   @State private floor: number = 0;
   @State private pumpFirst: boolean = true;
@@ -263,8 +276,7 @@ struct Index {
     this.manual = device.manual;
     this.floor = device.batteryFloor;
     this.threshold = site.kind === Place.Pump ? saved.moistureBelow : saved.lampsAfter;
-    this.active = site.kind === Place.Wheel ? this.engine.wheelOn :
-      (site.kind === Place.Pump ? this.engine.pumpOn : this.engine.lampOn);
+    this.deviceStatus = this.engine.deviceStatus(site.kind);
     this.partStock = saved.parts[site.kind - Place.Wheel];
     this.pumpFirst = saved.irrigationFirst;
   }
@@ -485,9 +497,9 @@ struct Index {
 
   @Builder
   Settings() {
-    Text(this.active ? '运行中' : (this.repaired ? '待机' : '需要修复'))
+    Text(deviceStatusText(this.deviceStatus))
       .id('device-status').fontSize(13).fontWeight(FontWeight.Bold)
-      .fontColor(this.active ? FOREST : DIM).width('100%')
+      .fontColor(this.deviceStatus === DeviceStatus.Running ? FOREST : DIM).width('100%')
     Text('电量 ' + this.battery + '%  ·  土壤湿度 ' + this.moisture + '%')
       .id('sensor').fontSize(11).fontColor(DIM).width('100%')
     if (!this.repaired) {
