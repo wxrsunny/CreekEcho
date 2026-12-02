@@ -36,6 +36,8 @@
 
 ## 运行与验收
 
+- 课程提交使用公开仓库 [wxrsunny/CreekEcho](https://github.com/wxrsunny/CreekEcho)，GitHub 账号为 `wxrsunny`。
+- 2026-12-02 在 Huawei_Phone API 17 模拟器启动交接包 HAP，从源码重新构建成功，并复跑 16 项引擎检查。 [本机模拟器实拍](docs/screenshots/local-api17-day.jpeg)
 - DevEco Studio 5.0.5、HarmonyOS 5.0.5 / API 17 手机模拟器，ArkTS / ArkUI、Stage 模型。
 - 在 DevEco Studio 打开含 `build-profile.json5` 的工程根目录，同步后选择 `entry` 和 API 17 模拟器，点击运行。真机运行需要在自己的开发环境配置签名。
 - [软件需求说明书](docs/软件需求说明书.md) · [运行、复查与 GitHub 交接](docs/运行与交接.md)
