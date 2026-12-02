@@ -1,0 +1,13 @@
+/.idea/
+/.hvigor/
+/oh_modules/
+/node_modules/
+/local.properties
+**/build/
+**/.test/
+/artifacts/
+*.cer
+*.p7b
+*.p12
+*.keystore
+__pycache__/
