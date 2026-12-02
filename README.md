@@ -1,18 +1,25 @@
 # 溪谷回响 Creek Echo
 
-一座可以慢慢逛的像素小镇。白天从林地拾木、到旧矿洞采铜，回溪边工坊做零件。修好水车、灌溉泵和路灯后，调一条规则，去镇上看它怎样影响菜地和夜路。
+《移动应用开发基础》主题三「智能场景规则编排与交互仿真系统」。在像素山谷中采集材料、修复设备，调整电量、湿度和时段规则，观察菜园与夜路的变化。应用离线运行。
 
-这是 HarmonyOS《移动应用开发基础》主题三「智能场景规则编排与交互仿真系统」的独立工程。应用离线运行，环境、设备和居民活动在本机模拟。
-
-| 旧果园 | 山脊望风台 |
+| 水泵待机 | 调高湿度阈值后 |
 | --- | --- |
-| ![俯视像素果园](docs/screenshots/orchard.jpg) | ![沿旧矿道到达山脊](docs/screenshots/ridge.jpg) |
+| ![水泵面板显示土壤湿度已达标](docs/screenshots/pump-standby-0.2.2.jpeg) | ![水泵运行，沟渠流水，土壤湿度上升](docs/screenshots/pump-running-0.2.2.jpeg) |
 
-[扩展地图实录](docs/demo-v2.gif) · [育苗田成熟实测](docs/screenshots/ripe.jpg) · [0.2.1 模拟器安装包](docs/downloads/CreekEcho-0.2.1-API17.hap)
+[0.2.2 模拟器实录 MP4](docs/demo/CreekEcho-0.2.2-demo.mp4) · [下载 0.2.2 HAP](https://github.com/wxrsunny/CreekEcho/raw/refs/heads/main/docs/downloads/CreekEcho-0.2.2-API17.hap) · [地图与交互截图](docs/screenshots)
 
-地图有 42 × 24 格。镜头随角色在溪边工坊、旧矿道、东部山脊、旧果园和南岸河湾之间移动。果园与河湾各有一个种荚采集点。把种子带到菜园南侧的育苗田，湿度在 38% 到 74% 时溪莓会成长。成熟后收获两份溪莓，在工坊可以换 20% 电量。
+实录展示调整湿度阈值后的水泵响应，以及关闭应用后恢复的规则设置。视频文件页提供下载入口。0.2.2 的设备面板显示实际待机原因，包括未达电量下限、湿度达标、尚未到亮灯时间和另一台设备优先供电。
 
-0.2.1 修正地图碰撞与遮挡。桥面、建筑、树干、岩石、围栏和设备的碰撞范围与地图绘制使用同一套坐标。点击障碍物时，角色会走到最近可达的地块，站在树或建筑后方时会被对应画面遮挡。
+## 运行
+
+已验证环境为 Windows、**DevEco Studio 5.0.13.240**、**HarmonyOS SDK 5.0.5 / API 17** 和 Huawei_Phone 模拟器。
+
+| 方式 | 操作 |
+| --- | --- |
+| 从源码启动 | 下载或克隆仓库；用 DevEco Studio 打开含 `build-profile.json5` 的根目录；同步后选择 `entry` 和 API 17 模拟器，点击 Run。 |
+| 安装预编译 HAP | 启动 API 17 模拟器，下载 HAP，通过 DevEco 自带的 HDC 安装。此包使用模拟器构建配置。 |
+
+[运行步骤和 HDC 命令](docs/运行与交接.md) · [HAP 文件页](docs/downloads/CreekEcho-0.2.2-API17.hap) · [安装包 SHA-256](docs/downloads/SHA256SUMS-0.2.2.txt)
 
 ## 试玩路线
 
@@ -21,6 +28,8 @@
 3. **修好设施。** 传动齿轮给河边水车，阀门给右岸菜园水泵，灯具给矿道路灯。走近后打开相应面板，点击「修复设备」。
 4. **试自动联动。** 水车默认自动发电。水泵根据湿度和最低电量启动，路灯根据时间和最低电量启动。调节两台设备的电量下限、湿度或亮灯时间，可以看到沟渠流水、土壤变湿、路灯发光。
 5. **看看镇子怎样变化。** 左下角可切换模拟晴雨。工坊可「等到傍晚」。五位居民按时间、天气和路灯状态变化行程，外出人数会随之变化。退出时保存场景与进度。
+
+地图为 42 × 24 格。镜头跟随角色经过溪边工坊、旧矿道、山脊、果园和河湾；玩家可采集种荚，在育苗田种植。土壤湿度在 38% 至 74% 时溪莓成长，成熟后收获两份，可在工坊换 20% 电量。
 
 ## 规则与数据
 
@@ -32,13 +41,15 @@
 
 电量低于 32% 且两台设施同时申请启动时，系统先供给面板里选中的设备。手动开关切换到手动模式，仍受实际电量约束。如想看水泵持续运行，可先把湿度阈值调高。模拟时间每真实秒推进约两分钟。在工坊于傍晚后再次选择「等到傍晚」，会推进到次日傍晚并补充采集点。
 
-`engine/ValleyMap.ets` 负责地图访问和寻路，`engine/Valley.ets` 负责生产规则、输入仿真和日程，`render/PixelValley.ets` 绘制世界，`pages/Index.ets` 连接 ArkUI 和引擎，`storage/ValleyStore.ets` 负责 Preferences 存档。像素地图来自仓库内的 `scripts/draw-map.py` 和原创素材。
+代码位于 `entry/src/main/ets/`。`ValleyMap.ets` 负责网格寻路，`Valley.ets` 执行规则和供电分配，`PixelValley.ets` 绘制地图及设备，`Index.ets` 展示交互状态，`ValleyStore.ets` 管理 Preferences 存档。
 
-## 运行与验收
+## 测试与开发记录
 
-- 课程提交使用公开仓库 [wxrsunny/CreekEcho](https://github.com/wxrsunny/CreekEcho)，GitHub 账号为 `wxrsunny`。
-- 2026-12-02 在 Huawei_Phone API 17 模拟器启动交接包 HAP，从源码重新构建成功，并复跑 16 项引擎检查。 [本机模拟器实拍](docs/screenshots/local-api17-day.jpeg)
-- DevEco Studio 5.0.5、HarmonyOS 5.0.5 / API 17 手机模拟器，ArkTS / ArkUI、Stage 模型。
-- 在 DevEco Studio 打开含 `build-profile.json5` 的工程根目录，同步后选择 `entry` 和 API 17 模拟器，点击运行。真机运行需要在自己的开发环境配置签名。
-- [软件需求说明书](docs/软件需求说明书.md) · [运行、复查与 GitHub 交接](docs/运行与交接.md)
-- [验收记录及复查命令](docs/验收记录.md)。0.2.1 通过 16 项逻辑检查。
+0.2.2 已从源码构建，在 API 17 模拟器安装并验证规则切换和重启恢复。18 项引擎检查通过，覆盖寻路、采集制作、设备规则、存档迁移及正常、边界、异常输入。
+
+- [验收结果、测试命令与模块对应](docs/验收记录.md)
+- [规则改进的代码与测试 Commit](https://github.com/wxrsunny/CreekEcho/commit/63f072f507b5736f60333131ccf1d759ca74d604)
+- [需求、接口与架构](docs/软件需求说明书.md)
+- [0.2 扩展地图演示](docs/demo-v2.gif) · [0.1 基线演示](docs/demo.gif)
+
+课程提交仓库为 [wxrsunny/CreekEcho](https://github.com/wxrsunny/CreekEcho)，GitHub 账号为 `wxrsunny`。

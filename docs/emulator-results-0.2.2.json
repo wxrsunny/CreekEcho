@@ -1,0 +1,30 @@
+{
+  "standby": "待机 · 土壤湿度已达标",
+  "before": {
+    "moisture": 17.722009999990416,
+    "moistureBelow": 0,
+    "battery": 98.92158000000035
+  },
+  "running": "运行中",
+  "after": {
+    "moisture": 21.695629999990256,
+    "moistureBelow": 86,
+    "battery": 98.18329000000038
+  },
+  "afterRestartStatus": "运行中",
+  "afterRestartThreshold": "湿度低于 86%",
+  "afterRestartPriority": "优先供电 · 路灯",
+  "preserved": {
+    "position": 481,
+    "wood": 1,
+    "copper": 1,
+    "moistureBelow": 86,
+    "irrigationFirst": false,
+    "pump": {
+      "repaired": true,
+      "manual": false,
+      "auto": true,
+      "batteryFloor": 3
+    }
+  }
+}
